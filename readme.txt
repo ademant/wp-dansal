@@ -4,7 +4,7 @@ Tags: events, calendar, dance, locations, dansal
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 0.33.0
+Stable tag: 0.33.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -71,6 +71,10 @@ Yes! The plugin is fully translation-ready with the `wp-dansal` text domain. Tra
 3. **Connection Management** - Settings page for connecting to your dansal instance via one-time link or manual API credentials.
 
 == Changelog ==
+
+= 0.33.1 =
+* Fix: the calendar month navigation no longer lets crawlers walk months forever. The previous/next month links are rel="nofollow", calendar month pages are noindex, and years more than 10 years from now answer 404. Crawlers had followed the links to year 12826.
+* Fix: event sync sends If-Match in the ETag form dansal expects and normalises line endings before comparing content.
 
 = 0.33.0 =
 * Sync with dansal changes (#167): a newer version on dansal is no longer treated as a conflict on its own. The content is compared first. Identical content is adopted silently. Different content shows a yellow hint on the edit screen with a button to sync the dansal version to WordPress. Saving then asks whether to force your version over dansal's, with Force and Cancel. The Ignore action is removed. It had left the sync state stale, so every later save failed with "changed since your last sync".
