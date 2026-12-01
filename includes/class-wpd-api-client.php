@@ -41,7 +41,7 @@ class WPD_Api_Client {
 	 *
 	 * @return true|WP_Error
 	 */
-	public function renew_apikey() {
+	public function renew_apikey(): bool|WP_Error {
 		$api_key = $this->settings->get_api_key();
 		if ( '' === $api_key ) {
 			return new WP_Error( 'wpd_no_api_key', __( 'No dansal API key configured.', 'wp-dansal' ) );
@@ -122,7 +122,7 @@ class WPD_Api_Client {
 	 *
 	 * @return true|WP_Error
 	 */
-	public function rotate_signing_secret() {
+	public function rotate_signing_secret(): bool|WP_Error {
 		$api_key = $this->settings->get_api_key();
 		if ( '' === $api_key ) {
 			return new WP_Error( 'wpd_no_api_key', __( 'No dansal API key configured.', 'wp-dansal' ) );
@@ -158,7 +158,7 @@ class WPD_Api_Client {
 	 * True when the stored expires_at is inside the renewal lead-time window
 	 * (default 7 days). Filter `wpd_apikey_renew_leadtime` to tune (seconds).
 	 */
-	public function apikey_should_renew() {
+	public function apikey_should_renew(): bool {
 		if ( $this->settings->is_api_key_dead() ) {
 			return false;
 		}
@@ -188,7 +188,7 @@ class WPD_Api_Client {
 	 * @param bool $force Bypass the cache and force a fresh exchange.
 	 * @return string|WP_Error
 	 */
-	public function get_session_token( $force = false ) {
+	public function get_session_token( $force = false ): string|WP_Error {
 		if ( ! $force ) {
 			$cached = get_transient( self::TOKEN_TRANSIENT );
 			if ( $cached ) {
@@ -249,7 +249,7 @@ class WPD_Api_Client {
 	 * @param array  $query  Query string params.
 	 * @return array|WP_Error Decoded JSON body on success.
 	 */
-	public function request( $method, $path, $body = null, $query = array(), $extra_headers = array() ) {
+	public function request( $method, $path, $body = null, $query = array(), $extra_headers = array() ): array|WP_Error {
 		$token = $this->get_session_token();
 		if ( is_wp_error( $token ) ) {
 			return $token;
@@ -285,7 +285,7 @@ class WPD_Api_Client {
 		return $url . $separator . http_build_query( $query, '', '&', PHP_QUERY_RFC3986 );
 	}
 
-	private function do_request( $method, $path, $body, $query, $token, $extra_headers = array() ) {
+	private function do_request( $method, $path, $body, $query, $token, $extra_headers = array() ): array|WP_Error {
 		$url = $this->settings->get_base_url() . $path;
 		if ( ! empty( $query ) ) {
 			$url = $this->append_query( $url, $query );
@@ -413,7 +413,7 @@ class WPD_Api_Client {
 	 *
 	 * @return array|WP_Error
 	 */
-	public function get_public( $path, $query = array() ) {
+	public function get_public( $path, $query = array() ): array|WP_Error {
 		$url = $this->settings->get_base_url() . $path;
 		if ( ! empty( $query ) ) {
 			$url = $this->append_query( $url, $query );
@@ -464,7 +464,7 @@ class WPD_Api_Client {
 		return is_array( $body ) ? $body : array();
 	}
 
-	public function get( $path, $query = array() ) {
+	public function get( $path, $query = array() ): array|WP_Error {
 		return $this->request( 'GET', $path, null, $query );
 	}
 
@@ -493,7 +493,7 @@ class WPD_Api_Client {
 	 *                             `$out_etag` (by-reference), the server's
 	 *                             response ETag is written to it.
 	 */
-	public function get_all_pages( $path, $query = array(), $if_none_match = null, &$out_etag = null ) {
+	public function get_all_pages( $path, $query = array(), $if_none_match = null, &$out_etag = null ): array|null|WP_Error {
 		$limit  = 1000;
 		$cap    = (int) apply_filters( 'wpd_full_sync_cap', 5000, $path );
 		$offset = 0;
@@ -562,7 +562,7 @@ class WPD_Api_Client {
 	 *
 	 * @return array{status:int,headers:array<string,string>,body:mixed}|WP_Error
 	 */
-	private function request_raw( $method, $path, $body, $query, $headers = array() ) {
+	private function request_raw( $method, $path, $body, $query, $headers = array() ): array|WP_Error {
 		$token = $this->get_session_token();
 		if ( is_wp_error( $token ) ) {
 			return $token;
@@ -610,7 +610,7 @@ class WPD_Api_Client {
 	 * WP_Error (except for transport errors). Callers decide how to
 	 * interpret 304/412/etc.
 	 */
-	private function do_request_raw( $method, $path, $body, $query, $token, $headers = array() ) {
+	private function do_request_raw( $method, $path, $body, $query, $token, $headers = array() ): array|WP_Error {
 		$url = $this->settings->get_base_url() . $path;
 		if ( ! empty( $query ) ) {
 			$url = $this->append_query( $url, $query );
@@ -656,19 +656,19 @@ class WPD_Api_Client {
 		);
 	}
 
-	public function post( $path, $body ) {
+	public function post( $path, $body ): array|WP_Error {
 		return $this->request( 'POST', $path, $body );
 	}
 
-	public function patch( $path, $body, $extra_headers = array() ) {
+	public function patch( $path, $body, $extra_headers = array() ): array|WP_Error {
 		return $this->request( 'PATCH', $path, $body, array(), $extra_headers );
 	}
 
-	public function put( $path, $body, $extra_headers = array() ) {
+	public function put( $path, $body, $extra_headers = array() ): array|WP_Error {
 		return $this->request( 'PUT', $path, $body, array(), $extra_headers );
 	}
 
-	public function delete( $path ) {
+	public function delete( $path ): array|WP_Error {
 		return $this->request( 'DELETE', $path );
 	}
 
@@ -771,7 +771,7 @@ class WPD_Api_Client {
 	 *
 	 * @return true|WP_Error
 	 */
-	public function revoke_apikey() {
+	public function revoke_apikey(): bool|WP_Error {
 		$api_key = $this->settings->get_api_key();
 		if ( '' === $api_key ) {
 			return new WP_Error( 'wpd_no_api_key', __( 'No dansal API key configured.', 'wp-dansal' ) );
@@ -832,7 +832,7 @@ class WPD_Api_Client {
 	 * @param int $y Tile row.
 	 * @return string|WP_Error Raw tile image bytes, or WP_Error on failure.
 	 */
-	public function fetch_tile( $z, $x, $y ) {
+	public function fetch_tile( $z, $x, $y ): string|WP_Error {
 		// /tiles/* is served by dansal_web, not the API host — web_url falls
 		// back to base_url when unset, so single-host setups are unaffected (#122).
 		$web_url = $this->settings->get_web_url();
@@ -869,7 +869,7 @@ class WPD_Api_Client {
 	 *
 	 * @return string|WP_Error
 	 */
-	private function fetch_tile_with_public_token( $web_url, $z, $x, $y ) {
+	private function fetch_tile_with_public_token( $web_url, $z, $x, $y ): string|WP_Error {
 		$token = $this->get_public_tile_token( $web_url );
 		if ( '' === $token ) {
 			return new WP_Error( 'wpd_no_tile_auth', __( 'No usable dansal API key or public tile token.', 'wp-dansal' ) );
@@ -898,7 +898,7 @@ class WPD_Api_Client {
 	 * @param string $token   Public tile token to send as `?t=`, or '' for none.
 	 * @return string|WP_Error
 	 */
-	private function request_tile( $web_url, $z, $x, $y, array $headers, $token = '' ) {
+	private function request_tile( $web_url, $z, $x, $y, array $headers, $token = '' ): string|WP_Error {
 		$url = trailingslashit( $web_url ) . "tiles/osm/{$z}/{$x}/{$y}.png";
 		if ( '' !== $token ) {
 			$url = add_query_arg( 't', $token, $url );
