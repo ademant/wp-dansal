@@ -51,6 +51,7 @@ class WPD_Frontend {
 		add_action( 'wp_ajax_nopriv_wpd_tile', array( $this, 'ajax_tile' ) );
 		add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
 		add_filter( 'rest_pre_serve_request', array( $this, 'serve_tile_raw' ), 10, 3 );
+		add_action( 'wpd_tile_cache_sweep', array( $this, 'sweep_tile_cache' ) );
 	}
 
 	/**
@@ -563,11 +564,108 @@ class WPD_Frontend {
 		}
 
 		if ( $cache_file ) {
-			wp_mkdir_p( dirname( $cache_file ) );
-			file_put_contents( $cache_file, $image ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- local cache file under uploads/, not writing to a remote URL.
+			$this->write_tile_cache( $cache_file, $image );
 		}
 
 		return $image;
+	}
+
+	/**
+	 * Writes a tile to the disk cache atomically (#182): the bytes go to a
+	 * temporary file in the same directory, which is then renamed over the
+	 * final path. A reader sees the complete old file or the complete new
+	 * one, never a partial PNG. A failed write leaves no file at the final
+	 * path, and the temporary file is removed.
+	 */
+	private function write_tile_cache( $cache_file, $image ) {
+		wp_mkdir_p( dirname( $cache_file ) );
+		$tmp = $cache_file . '.' . wp_generate_password( 8, false ) . '.tmp';
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- local cache file under uploads/, not writing to a remote URL.
+		if ( false === file_put_contents( $tmp, $image ) ) {
+			return false;
+		}
+		if ( ! rename( $tmp, $cache_file ) ) {
+			wp_delete_file( $tmp );
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Daily maintenance of the tile disk cache (#181). Bounds the cache by
+	 * age and by total size, and only ever touches files inside the
+	 * plugin-owned wpd-tiles directory (checked by real path, so a symlink
+	 * cannot lead it elsewhere):
+	 *   - temporary files left by an interrupted write, older than an hour;
+	 *   - tiles older than wpd_tile_cache_max_age (default 4 weeks);
+	 *   - then, if the total is still over wpd_tile_cache_max_bytes (default
+	 *     256 MB), the oldest tiles, until it is under the cap.
+	 */
+	public function sweep_tile_cache() {
+		$uploads = wp_upload_dir();
+		if ( ! empty( $uploads['error'] ) ) {
+			return;
+		}
+		$root = realpath( trailingslashit( $uploads['basedir'] ) . 'wpd-tiles' );
+		if ( false === $root || ! is_dir( $root ) ) {
+			return;
+		}
+
+		$now      = time();
+		$max_age  = (int) apply_filters( 'wpd_tile_cache_max_age', 4 * WEEK_IN_SECONDS );
+		$max_size = (int) apply_filters( 'wpd_tile_cache_max_bytes', 256 * 1024 * 1024 );
+		$tiles    = array();
+		$total    = 0;
+
+		$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $root, FilesystemIterator::SKIP_DOTS ) );
+		foreach ( $files as $file ) {
+			if ( ! $file->isFile() || ! $this->is_inside( $file->getRealPath(), $root ) ) {
+				continue;
+			}
+			$path  = $file->getPathname();
+			$name  = $file->getFilename();
+			$mtime = $file->getMTime();
+
+			if ( str_ends_with( $name, '.tmp' ) ) {
+				if ( $now - $mtime > HOUR_IN_SECONDS ) {
+					wp_delete_file( $path );
+				}
+				continue;
+			}
+			if ( ! str_ends_with( $name, '.png' ) ) {
+				continue;
+			}
+			if ( $now - $mtime > $max_age ) {
+				wp_delete_file( $path );
+				continue;
+			}
+			$tiles[] = array( $path, $mtime, $file->getSize() );
+			$total  += $file->getSize();
+		}
+
+		if ( $total <= $max_size ) {
+			return;
+		}
+		usort(
+			$tiles,
+			static function ( $a, $b ) {
+				return $a[1] <=> $b[1];
+			}
+		);
+		foreach ( $tiles as $tile ) {
+			if ( $total <= $max_size ) {
+				break;
+			}
+			wp_delete_file( $tile[0] );
+			$total -= $tile[2];
+		}
+	}
+
+	/**
+	 * True when $path is $root or lies beneath it.
+	 */
+	private function is_inside( $path, $root ) {
+		return false !== $path && 0 === strpos( $path, trailingslashit( $root ) );
 	}
 
 	/**
