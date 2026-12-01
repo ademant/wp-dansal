@@ -128,7 +128,7 @@ class WPD_Nominatim {
 	/**
 	 * @return array|WP_Error List of normalized place results.
 	 */
-	public function search( $query ) {
+	public function search( $query ): array|WP_Error {
 		$cache_key = 'wpd_nominatim_search_' . md5( $query );
 		$cached    = get_transient( $cache_key );
 		if ( false !== $cached ) {
@@ -166,7 +166,7 @@ class WPD_Nominatim {
 	/**
 	 * @return array|WP_Error Single normalized place for the given coordinates.
 	 */
-	public function reverse( $lat, $lng ) {
+	public function reverse( $lat, $lng ): array|WP_Error {
 		$cache_key = 'wpd_nominatim_reverse_' . md5( $lat . ',' . $lng );
 		$cached    = get_transient( $cache_key );
 		if ( false !== $cached ) {
@@ -202,7 +202,7 @@ class WPD_Nominatim {
 	 * @return array|WP_Error The raw wp_remote_get() response, already
 	 *                        checked for transport/HTTP errors.
 	 */
-	private function request( $url ) {
+	private function request( string $url ): array|WP_Error {
 		$this->throttle();
 
 		$contact = wpd_plugin()->settings->get_nominatim_email();
@@ -241,7 +241,7 @@ class WPD_Nominatim {
 	 * real mutex needs infrastructure (a persistent object cache) this
 	 * plugin doesn't require elsewhere. Filterable down to 0 for tests.
 	 */
-	private function throttle() {
+	private function throttle(): void {
 		$min_interval = (float) apply_filters( 'wpd_nominatim_min_interval', 1.1 );
 		if ( $min_interval <= 0 ) {
 			return;
@@ -262,7 +262,7 @@ class WPD_Nominatim {
 	 *                      either /search (one entry) or /reverse (the body).
 	 * @return array Normalized shape shared by search() and reverse().
 	 */
-	private function normalize_place( array $place ) {
+	private function normalize_place( array $place ): array {
 		$addr = isset( $place['address'] ) ? $place['address'] : array();
 		return array(
 			'display_name' => isset( $place['display_name'] ) ? $place['display_name'] : '',
