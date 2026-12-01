@@ -257,10 +257,23 @@ class WPD_Api_Client {
 		return $result;
 	}
 
+	/**
+	 * Appends query parameters encoded exactly as the signed canonical form is
+	 * (RFC 3986, see apply_signing_headers()). Values are encoded once, here,
+	 * so a space is %20 on the wire and in the signature, not %2520 (#179).
+	 */
+	private function append_query( $url, $query ) {
+		if ( empty( $query ) ) {
+			return $url;
+		}
+		$separator = false === strpos( $url, '?' ) ? '?' : '&';
+		return $url . $separator . http_build_query( $query, '', '&', PHP_QUERY_RFC3986 );
+	}
+
 	private function do_request( $method, $path, $body, $query, $token, $extra_headers = array() ) {
 		$url = $this->settings->get_base_url() . $path;
 		if ( ! empty( $query ) ) {
-			$url = add_query_arg( array_map( 'rawurlencode', $query ), $url );
+			$url = $this->append_query( $url, $query );
 		}
 
 		$args = array(
@@ -366,7 +379,7 @@ class WPD_Api_Client {
 	public function get_public( $path, $query = array() ) {
 		$url = $this->settings->get_base_url() . $path;
 		if ( ! empty( $query ) ) {
-			$url = add_query_arg( array_map( 'rawurlencode', $query ), $url );
+			$url = $this->append_query( $url, $query );
 		}
 
 		$args     = array(
@@ -543,7 +556,7 @@ class WPD_Api_Client {
 	private function do_request_raw( $method, $path, $body, $query, $token, $headers = array() ) {
 		$url = $this->settings->get_base_url() . $path;
 		if ( ! empty( $query ) ) {
-			$url = add_query_arg( array_map( 'rawurlencode', $query ), $url );
+			$url = $this->append_query( $url, $query );
 		}
 		$args = array(
 			'method'  => $method,
