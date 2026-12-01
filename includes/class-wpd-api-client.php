@@ -46,9 +46,7 @@ class WPD_Api_Client {
 		if ( '' === $api_key ) {
 			return new WP_Error( 'wpd_no_api_key', __( 'No dansal API key configured.', 'wp-dansal' ) );
 		}
-		if ( ! get_transient( self::RENEW_LOCK ) ) {
-			set_transient( self::RENEW_LOCK, 1, 30 );
-		} else {
+		if ( ! $this->acquire_renew_lock() ) {
 			return new WP_Error( 'wpd_renew_locked', __( 'API key renewal already in progress.', 'wp-dansal' ) );
 		}
 
@@ -61,10 +59,13 @@ class WPD_Api_Client {
 				'Accept'        => 'application/json',
 			),
 		);
-		$response = wp_remote_request( $url, $args );
-		$response = $this->maybe_retry_after( $response, $url, $args );
-
-		delete_transient( self::RENEW_LOCK );
+		try {
+			$response = wp_remote_request( $url, $args );
+			$response = $this->maybe_retry_after( $response, $url, $args );
+		} finally {
+			// Released on every exit path, including an exception (#177).
+			delete_option( self::RENEW_LOCK );
+		}
 
 		if ( is_wp_error( $response ) ) {
 			return $response;
@@ -87,6 +88,29 @@ class WPD_Api_Client {
 		}
 		$message = is_array( $body ) && ! empty( $body['error'] ) ? $body['error'] : sprintf( 'HTTP %d', $code );
 		return new WP_Error( 'wpd_apikey_renew_failed', $message );
+	}
+
+	/**
+	 * Takes the renewal lock atomically (#177). add_option() is one INSERT that
+	 * fails if the row already exists, so only one request can hold the lock.
+	 * The stored value is the lock's expiry time. A lock left behind by a
+	 * request that died is taken over once it has expired, using a
+	 * compare-and-swap UPDATE, so two takeovers cannot both succeed.
+	 */
+	private function acquire_renew_lock() {
+		$expires = time() + 30;
+		if ( add_option( self::RENEW_LOCK, $expires, '', 'no' ) ) {
+			return true;
+		}
+
+		global $wpdb;
+		$current = (string) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::RENEW_LOCK ) );
+		if ( '' === $current || (int) $current > time() ) {
+			return false;
+		}
+		$swapped = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s", (string) $expires, self::RENEW_LOCK, $current ) );
+		wp_cache_delete( self::RENEW_LOCK, 'options' );
+		return 1 === (int) $swapped;
 	}
 
 	/**
