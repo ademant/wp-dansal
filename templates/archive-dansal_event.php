@@ -75,7 +75,7 @@ get_header();
 
 	<?php if ( 'calendar' === $wpd_view ) : ?>
 		<nav class="wpd-month-nav">
-			<a rel="nofollow" href="
+			<a rel="nofollow" data-wpd-month="<?php echo esc_attr( $wpd_prev_month ); ?>" data-wpd-year="<?php echo esc_attr( $wpd_prev_year ); ?>" href="
             <?php
             echo esc_url(
                 add_query_arg(
@@ -90,7 +90,7 @@ get_header();
 			?>
                         ">&laquo; <?php esc_html_e( 'Previous month', 'wp-dansal' ); ?></a>
 			&nbsp;|&nbsp;
-			<a rel="nofollow" href="
+			<a rel="nofollow" data-wpd-month="<?php echo esc_attr( $wpd_next_month ); ?>" data-wpd-year="<?php echo esc_attr( $wpd_next_year ); ?>" href="
             <?php
             echo esc_url(
                 add_query_arg(

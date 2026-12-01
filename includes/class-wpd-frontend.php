@@ -210,6 +210,21 @@ class WPD_Frontend {
 	}
 
 	/**
+	 * Month links on the calendar view (archive and page templates) swap the
+	 * calendar in place, so the page keeps its scroll position. See
+	 * frontend-calendar-nav.js. Loaded by the calendar renderers, since the
+	 * nav sits in the template, outside the shortcode output.
+	 */
+	private function enqueue_calendar_nav_script() {
+		wp_enqueue_script_module(
+			'wpd-calendar-nav',
+			WPD_PLUGIN_URL . 'assets/js/frontend-calendar-nav.js',
+			array(),
+			wpd_asset_ver( 'assets/js/frontend-calendar-nav.js' )
+		);
+	}
+
+	/**
 	 * Same rationale as enqueue_mini_calendar_script() above: the geolocation
 	 * refresh is wired via data-wp-init (see shortcode_nearby()), and the
 	 * REST URL travels as a data-wpd-rest-url attribute instead of
@@ -1825,6 +1840,7 @@ class WPD_Frontend {
 	}
 
 	private function render_calendar( $atts ) {
+		$this->enqueue_calendar_nav_script();
 		$month = $atts['month'] ? absint( $atts['month'] ) : (int) current_time( 'n' );
 		$year  = $atts['year'] ? absint( $atts['year'] ) : (int) current_time( 'Y' );
 
@@ -1930,6 +1946,7 @@ class WPD_Frontend {
 	 * render_calendar()'s unconditional BETWEEN on _wpd_start_time.
 	 */
 	private function render_calendar_remote( $atts ) {
+		$this->enqueue_calendar_nav_script();
 		$month         = $atts['month'] ? absint( $atts['month'] ) : (int) current_time( 'n' );
 		$year          = $atts['year'] ? absint( $atts['year'] ) : (int) current_time( 'Y' );
 		$days_in_month = (int) gmdate( 't', mktime( 0, 0, 0, $month, 1, $year ) );
