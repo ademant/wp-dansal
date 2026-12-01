@@ -360,9 +360,17 @@ class WPD_Api_Client {
 	}
 
 	/**
-	 * Bounded single retry on 429/503 honoring Retry-After. On any other
+	 * Bounded single retry on 429/503 honouring Retry-After. On any other
 	 * status (or a WP_Error transport failure), returns the response as-is
 	 * so handle_response() converts it normally.
+	 *
+	 * Two limits apply (#175, #183):
+	 *   - Only GET is retried. A POST, PATCH or DELETE may already have been
+	 *     applied when an intermediary answers 429/503, so a retry could
+	 *     duplicate the write. Those return the error at once.
+	 *   - The worker only sleeps when may_block() allows it, i.e. for cron
+	 *     and logged-in callers. An anonymous visitor's request returns the
+	 *     error immediately, so a slow dansal cannot park PHP-FPM workers.
 	 *
 	 * @param array|WP_Error $response
 	 * @return array|WP_Error
@@ -375,6 +383,10 @@ class WPD_Api_Client {
 		if ( 429 !== $code && 503 !== $code ) {
 			return $response;
 		}
+		$method = strtoupper( (string) ( isset( $args['method'] ) ? $args['method'] : 'GET' ) );
+		if ( 'GET' !== $method || ! $this->may_block() ) {
+			return $response;
+		}
 		$header = trim( (string) wp_remote_retrieve_header( $response, 'retry-after' ) );
 		if ( '' !== $header && ctype_digit( $header ) ) {
 			$delay = max( 1, min( 30, (int) $header ) );
@@ -383,6 +395,16 @@ class WPD_Api_Client {
 		}
 		sleep( $delay );
 		return wp_remote_request( $url, $args );
+	}
+
+	/**
+	 * Whether this request may park its PHP worker while waiting (#183).
+	 * Cron and logged-in callers may; anonymous visitor traffic may not. A site
+	 * that wants blocking everywhere can return true from the filter.
+	 */
+	private function may_block() {
+		$allowed = wp_doing_cron() || is_user_logged_in();
+		return (bool) apply_filters( 'wpd_outbound_may_block', $allowed );
 	}
 
 	/**

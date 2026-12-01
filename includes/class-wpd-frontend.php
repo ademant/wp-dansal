@@ -417,7 +417,26 @@ class WPD_Frontend {
 		if ( null === $atts ) {
 			return new WP_Error( 'wpd_missing_coordinates', __( 'Missing coordinates.', 'wp-dansal' ), array( 'status' => 400 ) );
 		}
-		return rest_ensure_response( array( 'html' => $this->render_nearby_from_coords( $atts ) ) );
+		return rest_ensure_response( array( 'html' => $this->nearby_html( $atts ) ) );
+	}
+
+	/**
+	 * Rendered nearby results, cached for 10 minutes per normalised request
+	 * (#178). Coordinates are rounded to 3 decimals (about 110 m), so nearby
+	 * visitors share one render instead of each causing dansal and database
+	 * work. The renderer has no per-user output, so a shared entry is safe.
+	 */
+	private function nearby_html( $atts ) {
+		$atts['lat'] = round( (float) $atts['lat'], 3 );
+		$atts['lon'] = round( (float) $atts['lon'], 3 );
+		ksort( $atts );
+		$key  = 'wpd_nearby_' . md5( wp_json_encode( $atts ) );
+		$html = get_transient( $key );
+		if ( false === $html ) {
+			$html = $this->render_nearby_from_coords( $atts );
+			set_transient( $key, $html, 10 * MINUTE_IN_SECONDS );
+		}
+		return $html;
 	}
 
 	/**
@@ -432,7 +451,7 @@ class WPD_Frontend {
 			wp_send_json_error( array( 'message' => 'Missing coordinates' ) );
 		}
 
-		wp_send_json_success( array( 'html' => $this->render_nearby_from_coords( $atts ) ) );
+		wp_send_json_success( array( 'html' => $this->nearby_html( $atts ) ) );
 	}
 
 	/**
