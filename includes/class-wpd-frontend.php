@@ -32,6 +32,7 @@ class WPD_Frontend {
 		$this->api           = $api;
 
 		add_action( 'send_headers', array( $this, 'send_page_security_headers' ) );
+		add_filter( 'wp_robots', array( $this, 'calendar_month_robots' ) );
 		add_filter( 'rest_post_dispatch', array( $this, 'add_rest_security_headers' ), 10, 3 );
 		add_shortcode( 'dansal_events', array( $this, 'shortcode_events' ) );
 		add_shortcode( 'dansal_locations', array( $this, 'shortcode_locations' ) );
@@ -100,6 +101,32 @@ class WPD_Frontend {
 	 * calendar at any URL/menu position by choosing the template on a
 	 * normal Page.
 	 */
+	/**
+	 * Years the calendar views will render. Month navigation is an endless
+	 * chain of links; crawlers have followed it to year 12826. Outside this
+	 * window the calendar templates answer 404 so the chain ends.
+	 */
+	const CALENDAR_YEAR_SPAN = 10;
+
+	public static function calendar_year_in_range( $year ) {
+		$now = (int) current_time( 'Y' );
+		return $year >= $now - self::CALENDAR_YEAR_SPAN && $year <= $now + self::CALENDAR_YEAR_SPAN;
+	}
+
+	/**
+	 * Calendar month pages (?wpd_month / ?wpd_year) are navigation, not
+	 * content: keep them out of search indexes. Events stay indexable via
+	 * their own pages, the list view and the sitemap.
+	 */
+	public function calendar_month_robots( $robots ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['wpd_month'] ) || isset( $_GET['wpd_year'] ) ) {
+			$robots['noindex'] = true;
+			$robots['follow']  = true;
+		}
+		return $robots;
+	}
+
 	public function register_page_templates( $templates ) {
 		$templates['wpd-locations.php'] = __( 'Dansal: Locations Map', 'wp-dansal' );
 		$templates['wpd-calendar.php']  = __( 'Dansal: Events Calendar', 'wp-dansal' );
@@ -2042,7 +2069,7 @@ class WPD_Frontend {
 		<div class="wpd-mini-calendar" data-wp-interactive="wp-dansal" data-wpd-rest-url="<?php echo esc_url( rest_url( 'wpd/v1/mini-calendar' ) ); ?>">
 			<div class="wpd-mini-nav">
 				<?php if ( $archive_url ) : ?>
-					<a class="wpd-mini-prev" data-wp-on--click="actions.flipMonth" data-wpd-month="<?php echo esc_attr( $prev_month ); ?>" data-wpd-year="<?php echo esc_attr( $prev_year ); ?>" href="
+					<a class="wpd-mini-prev" rel="nofollow" data-wp-on--click="actions.flipMonth" data-wpd-month="<?php echo esc_attr( $prev_month ); ?>" data-wpd-year="<?php echo esc_attr( $prev_year ); ?>" href="
                     <?php
                     echo esc_url(
                         add_query_arg(
@@ -2059,7 +2086,7 @@ class WPD_Frontend {
 				<?php endif; ?>
 				<span class="wpd-mini-title"><?php echo esc_html( date_i18n( 'F Y', mktime( 0, 0, 0, $month, 1, $year ) ) ); ?></span>
 				<?php if ( $archive_url ) : ?>
-					<a class="wpd-mini-next" data-wp-on--click="actions.flipMonth" data-wpd-month="<?php echo esc_attr( $next_month ); ?>" data-wpd-year="<?php echo esc_attr( $next_year ); ?>" href="
+					<a class="wpd-mini-next" rel="nofollow" data-wp-on--click="actions.flipMonth" data-wpd-month="<?php echo esc_attr( $next_month ); ?>" data-wpd-year="<?php echo esc_attr( $next_year ); ?>" href="
                     <?php
                     echo esc_url(
                         add_query_arg(
