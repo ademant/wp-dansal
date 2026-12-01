@@ -25,7 +25,7 @@ class WPD_Vocab {
 	 * @param string $key food | drink | floor_condition | parking
 	 * @return array<string,string>
 	 */
-	public static function options( $key ) {
+	public static function options( $key ): array {
 		$labels = self::label_map();
 		$slugs  = self::valid_slugs( $key );
 		$out    = array();
@@ -44,7 +44,7 @@ class WPD_Vocab {
 	 * @param mixed  $value Raw value from $_POST.
 	 * @return string
 	 */
-	public static function sanitize( $key, $value ) {
+	public static function sanitize( $key, $value ): string {
 		$value = is_scalar( $value ) ? (string) $value : '';
 		if ( '' === $value ) {
 			return '';
@@ -70,7 +70,7 @@ class WPD_Vocab {
 		return isset( $options[ $slug ] ) ? $options[ $slug ] : $slug;
 	}
 
-	public static function flush() {
+	public static function flush(): void {
 		delete_transient( self::TRANSIENT );
 	}
 
@@ -79,7 +79,7 @@ class WPD_Vocab {
 	 *
 	 * @return string[]
 	 */
-	private static function valid_slugs( $key ) {
+	private static function valid_slugs( $key ): array {
 		$vocab = self::fetch();
 		if ( isset( $vocab[ $key ] ) && is_array( $vocab[ $key ] ) && ! empty( $vocab[ $key ] ) ) {
 			return $vocab[ $key ];
@@ -92,7 +92,7 @@ class WPD_Vocab {
 	 * associative array of $key => string[] slugs. On failure caches an
 	 * empty array for FAIL_TTL so we don't hammer a broken server.
 	 */
-	private static function fetch() {
+	private static function fetch(): array {
 		$cached = get_transient( self::TRANSIENT );
 		if ( false !== $cached ) {
 			return is_array( $cached ) ? $cached : array();
@@ -140,7 +140,7 @@ class WPD_Vocab {
 	 * Slug => translated label. The set of slugs here is also the hardcoded
 	 * fallback used when dansal is unreachable or hasn't been fetched yet.
 	 */
-	private static function label_map() {
+	private static function label_map(): array {
 		return array(
 			'food'            => array(
 				'sold'    => __( 'Sold', 'wp-dansal' ),
