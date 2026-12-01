@@ -22,6 +22,14 @@ $wpd_year  = isset( $_GET['wpd_year'] ) ? absint( $_GET['wpd_year'] ) : (int) cu
 if ( $wpd_month < 1 || $wpd_month > 12 ) {
 	$wpd_month = (int) current_time( 'n' );
 }
+if ( ! WPD_Frontend::calendar_year_in_range( $wpd_year ) ) {
+	global $wp_query;
+	$wp_query->set_404();
+	status_header( 404 );
+	nocache_headers();
+	include get_query_template( '404' );
+	return;
+}
 
 $wpd_archive_url = get_post_type_archive_link( WPD_CPT_Event::POST_TYPE );
 
@@ -67,7 +75,7 @@ get_header();
 
 	<?php if ( 'calendar' === $wpd_view ) : ?>
 		<nav class="wpd-month-nav">
-			<a href="
+			<a rel="nofollow" href="
             <?php
             echo esc_url(
                 add_query_arg(
@@ -82,7 +90,7 @@ get_header();
 			?>
                         ">&laquo; <?php esc_html_e( 'Previous month', 'wp-dansal' ); ?></a>
 			&nbsp;|&nbsp;
-			<a href="
+			<a rel="nofollow" href="
             <?php
             echo esc_url(
                 add_query_arg(
