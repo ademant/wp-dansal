@@ -67,6 +67,7 @@ function wpd_security_event( $event, array $context = array() ) {
 }
 
 require_once WPD_PLUGIN_DIR . 'includes/class-wpd-vocab.php';
+require_once WPD_PLUGIN_DIR . 'includes/class-wpd-rest-status.php';
 require_once WPD_PLUGIN_DIR . 'includes/class-wpd-secret.php';
 require_once WPD_PLUGIN_DIR . 'includes/class-wpd-settings.php';
 require_once WPD_PLUGIN_DIR . 'includes/class-wpd-api-client.php';
@@ -163,6 +164,9 @@ final class WPD_Plugin {
 	public function ensure_cron_scheduled() {
 		if ( ! wp_next_scheduled( 'wpd_apikey_renew_check' ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'wpd_apikey_renew_check' );
+		}
+		if ( ! wp_next_scheduled( 'wpd_tile_cache_sweep' ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'wpd_tile_cache_sweep' );
 		}
 		if ( ! wp_next_scheduled( 'wpd_pull_sync_tick' ) ) {
 			// Interval filterable so admins on real system-cron setups
@@ -335,5 +339,6 @@ function wpd_deactivate() {
 	flush_rewrite_rules();
 	wp_clear_scheduled_hook( 'wpd_apikey_renew_check' );
 	wp_clear_scheduled_hook( 'wpd_pull_sync_tick' );
+	wp_clear_scheduled_hook( 'wpd_tile_cache_sweep' );
 }
 register_deactivation_hook( __FILE__, 'wpd_deactivate' );

@@ -46,9 +46,7 @@ class WPD_Api_Client {
 		if ( '' === $api_key ) {
 			return new WP_Error( 'wpd_no_api_key', __( 'No dansal API key configured.', 'wp-dansal' ) );
 		}
-		if ( ! get_transient( self::RENEW_LOCK ) ) {
-			set_transient( self::RENEW_LOCK, 1, 30 );
-		} else {
+		if ( ! $this->acquire_renew_lock() ) {
 			return new WP_Error( 'wpd_renew_locked', __( 'API key renewal already in progress.', 'wp-dansal' ) );
 		}
 
@@ -61,10 +59,13 @@ class WPD_Api_Client {
 				'Accept'        => 'application/json',
 			),
 		);
-		$response = wp_remote_request( $url, $args );
-		$response = $this->maybe_retry_after( $response, $url, $args );
-
-		delete_transient( self::RENEW_LOCK );
+		try {
+			$response = wp_remote_request( $url, $args );
+			$response = $this->maybe_retry_after( $response, $url, $args );
+		} finally {
+			// Released on every exit path, including an exception (#177).
+			delete_option( self::RENEW_LOCK );
+		}
 
 		if ( is_wp_error( $response ) ) {
 			return $response;
@@ -87,6 +88,29 @@ class WPD_Api_Client {
 		}
 		$message = is_array( $body ) && ! empty( $body['error'] ) ? $body['error'] : sprintf( 'HTTP %d', $code );
 		return new WP_Error( 'wpd_apikey_renew_failed', $message );
+	}
+
+	/**
+	 * Takes the renewal lock atomically (#177). add_option() is one INSERT that
+	 * fails if the row already exists, so only one request can hold the lock.
+	 * The stored value is the lock's expiry time. A lock left behind by a
+	 * request that died is taken over once it has expired, using a
+	 * compare-and-swap UPDATE, so two takeovers cannot both succeed.
+	 */
+	private function acquire_renew_lock() {
+		$expires = time() + 30;
+		if ( add_option( self::RENEW_LOCK, $expires, '', 'no' ) ) {
+			return true;
+		}
+
+		global $wpdb;
+		$current = (string) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::RENEW_LOCK ) );
+		if ( '' === $current || (int) $current > time() ) {
+			return false;
+		}
+		$swapped = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s", (string) $expires, self::RENEW_LOCK, $current ) );
+		wp_cache_delete( self::RENEW_LOCK, 'options' );
+		return 1 === (int) $swapped;
 	}
 
 	/**
@@ -240,27 +264,31 @@ class WPD_Api_Client {
 				return $token;
 			}
 			$result = $this->do_request( $method, $path, $body, $query, $token, $extra_headers );
-			// If we still get a 401, mark the stored publisher API key dead so
-			// the admin reconnect notice surfaces immediately instead of
-			// continuing to retry silently.
 			if ( is_wp_error( $result ) && 'wpd_http_401' === $result->get_error_code() ) {
-				try {
-					if ( method_exists( $this->settings, 'mark_apikey_dead' ) ) {
-						$this->settings->mark_apikey_dead();
-					}
-				} catch ( Exception $e ) {
-					unset( $e ); // Non-fatal — fall through to return the error.
-				}
+				$this->mark_apikey_dead_if_unauthorized();
 			}
 		}
 
 		return $result;
 	}
 
+	/**
+	 * Appends query parameters encoded exactly as the signed canonical form is
+	 * (RFC 3986, see apply_signing_headers()). Values are encoded once, here,
+	 * so a space is %20 on the wire and in the signature, not %2520 (#179).
+	 */
+	private function append_query( $url, $query ) {
+		if ( empty( $query ) ) {
+			return $url;
+		}
+		$separator = false === strpos( $url, '?' ) ? '?' : '&';
+		return $url . $separator . http_build_query( $query, '', '&', PHP_QUERY_RFC3986 );
+	}
+
 	private function do_request( $method, $path, $body, $query, $token, $extra_headers = array() ) {
 		$url = $this->settings->get_base_url() . $path;
 		if ( ! empty( $query ) ) {
-			$url = add_query_arg( array_map( 'rawurlencode', $query ), $url );
+			$url = $this->append_query( $url, $query );
 		}
 
 		$args = array(
@@ -366,7 +394,7 @@ class WPD_Api_Client {
 	public function get_public( $path, $query = array() ) {
 		$url = $this->settings->get_base_url() . $path;
 		if ( ! empty( $query ) ) {
-			$url = add_query_arg( array_map( 'rawurlencode', $query ), $url );
+			$url = $this->append_query( $url, $query );
 		}
 
 		$args     = array(
@@ -530,8 +558,28 @@ class WPD_Api_Client {
 			if ( is_wp_error( $response ) ) {
 				return $response;
 			}
+			// Still 401 after a fresh token: same handling as request() (#176).
+			if ( 401 === $response['status'] ) {
+				$this->mark_apikey_dead_if_unauthorized();
+			}
 		}
 		return $response;
+	}
+
+	/**
+	 * Called once a request has still been refused with 401 after the session
+	 * token was re-exchanged. The stored publisher API key is then treated as
+	 * dead, so the admin reconnect notice surfaces immediately instead of
+	 * every sync failing silently (#176).
+	 */
+	private function mark_apikey_dead_if_unauthorized() {
+		try {
+			if ( method_exists( $this->settings, 'mark_apikey_dead' ) ) {
+				$this->settings->mark_apikey_dead();
+			}
+		} catch ( Exception $e ) {
+			unset( $e ); // Non-fatal — the caller still returns the 401.
+		}
 	}
 
 	/**
@@ -543,7 +591,7 @@ class WPD_Api_Client {
 	private function do_request_raw( $method, $path, $body, $query, $token, $headers = array() ) {
 		$url = $this->settings->get_base_url() . $path;
 		if ( ! empty( $query ) ) {
-			$url = add_query_arg( array_map( 'rawurlencode', $query ), $url );
+			$url = $this->append_query( $url, $query );
 		}
 		$args = array(
 			'method'  => $method,

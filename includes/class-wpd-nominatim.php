@@ -73,13 +73,19 @@ class WPD_Nominatim {
 					return current_user_can( 'edit_posts' );
 				},
 				'args'                => array(
+					// Bounded like the nearby route, so out-of-range coordinates
+					// are a 400 before any upstream request (#180).
 					'lat' => array(
 						'type'     => 'number',
 						'required' => true,
+						'minimum'  => -90,
+						'maximum'  => 90,
 					),
 					'lng' => array(
 						'type'     => 'number',
 						'required' => true,
+						'minimum'  => -180,
+						'maximum'  => 180,
 					),
 				),
 			)

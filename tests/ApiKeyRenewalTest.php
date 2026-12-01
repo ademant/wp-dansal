@@ -21,7 +21,7 @@ class ApiKeyRenewalTest extends WP_UnitTestCase {
 
 	public function tear_down(): void {
 		delete_option( 'wpd_settings' );
-		delete_transient( WPD_Api_Client::RENEW_LOCK );
+		delete_option( WPD_Api_Client::RENEW_LOCK );
 		remove_all_filters( 'pre_http_request' );
 		parent::tear_down();
 	}
