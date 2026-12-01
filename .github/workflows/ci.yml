@@ -165,7 +165,7 @@ jobs:
           # update checker (YahnisElsts\PluginUpdateChecker) is what delivers
           # updates to self-hosted installs. WordPress.org rejects updaters, but
           # that rule doesn't apply here, so the check is excluded.
-          exclude-checks: 'plugin_updater_detected'
+          ignore-codes: 'plugin_updater_detected'
 
   pot-drift:
     # #132: fail the build when languages/wp-dansal.pot is out of sync with
