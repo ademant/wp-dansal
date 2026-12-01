@@ -67,6 +67,7 @@ function wpd_security_event( $event, array $context = array() ) {
 }
 
 require_once WPD_PLUGIN_DIR . 'includes/class-wpd-vocab.php';
+require_once WPD_PLUGIN_DIR . 'includes/class-wpd-rest-status.php';
 require_once WPD_PLUGIN_DIR . 'includes/class-wpd-secret.php';
 require_once WPD_PLUGIN_DIR . 'includes/class-wpd-settings.php';
 require_once WPD_PLUGIN_DIR . 'includes/class-wpd-api-client.php';
