@@ -161,6 +161,11 @@ jobs:
         uses: wordpress/plugin-check-action@v1
         with:
           build-dir: './build/wp-dansal'
+          # The plugin ships from GitHub, not WordPress.org, and its bundled
+          # update checker (YahnisElsts\PluginUpdateChecker) is what delivers
+          # updates to self-hosted installs. WordPress.org rejects updaters, but
+          # that rule doesn't apply here, so the check is excluded.
+          ignore-codes: 'plugin_updater_detected'
 
   pot-drift:
     # #132: fail the build when languages/wp-dansal.pot is out of sync with

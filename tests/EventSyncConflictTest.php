@@ -281,7 +281,14 @@ class EventSyncConflictTest extends WP_UnitTestCase {
 		$this->mock_dansal(
 			static function ( $method ) {
 				if ( 'PATCH' === $method ) {
-					return array( 200, array( 'id' => 708, 'changed_at' => '1970-01-01T00:03:20Z', 'changed_by' => 'admin' ) );
+					return array(
+						200,
+						array(
+							'id'         => 708,
+							'changed_at' => '1970-01-01T00:03:20Z',
+							'changed_by' => 'admin',
+						),
+					);
 				}
 				return array( 200, array() );
 			}
@@ -294,7 +301,12 @@ class EventSyncConflictTest extends WP_UnitTestCase {
 
 	public function test_crlf_in_wordpress_and_lf_from_dansal_are_the_same_content() {
 		$event = $this->make_synced_event( 709, 100 );
-		wp_update_post( array( 'ID' => $event, 'post_content' => "Zeile eins.\r\n\r\nZeile zwei." ) );
+		wp_update_post(
+			array(
+				'ID'           => $event,
+				'post_content' => "Zeile eins.\r\n\r\nZeile zwei.",
+			)
+		);
 
 		$this->reconcile( $event, $this->remote_event( 709, '1970-01-01T00:03:20Z', array( 'description' => "Zeile eins.\n\nZeile zwei." ) ) );
 
@@ -304,7 +316,12 @@ class EventSyncConflictTest extends WP_UnitTestCase {
 
 	public function test_description_sent_to_dansal_has_no_carriage_returns() {
 		$event = $this->make_synced_event( 710, 100 );
-		wp_update_post( array( 'ID' => $event, 'post_content' => "Zeile eins.\r\nZeile zwei." ) );
+		wp_update_post(
+			array(
+				'ID'           => $event,
+				'post_content' => "Zeile eins.\r\nZeile zwei.",
+			)
+		);
 
 		$payload = $this->call( wpd_plugin()->cpt_event, 'build_payload', array( $event ) );
 
