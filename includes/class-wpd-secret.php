@@ -23,7 +23,7 @@ final class WPD_Secret {
 
 	const CURRENT_PREFIX = 's1:';
 
-	private static function key() {
+	private static function key(): string {
 		return sodium_crypto_generichash( 'wp-dansal/api-key/v1|' . wp_salt( 'auth' ), '', SODIUM_CRYPTO_SECRETBOX_KEYBYTES );
 	}
 
@@ -31,7 +31,7 @@ final class WPD_Secret {
 	 * @param string $plaintext Secret to protect.
 	 * @return string|false `s1:`-prefixed blob, or false if it can't be encrypted here.
 	 */
-	public static function encrypt( $plaintext ) {
+	public static function encrypt( $plaintext ): string|false {
 		$plaintext = (string) $plaintext;
 		if ( '' === $plaintext || ! function_exists( 'sodium_crypto_secretbox' ) ) {
 			return false;
@@ -42,7 +42,7 @@ final class WPD_Secret {
 	}
 
 	/** True for a value already in the current (libsodium) format. */
-	public static function is_current( $blob ) {
+	public static function is_current( $blob ): bool {
 		return 0 === strpos( (string) $blob, self::CURRENT_PREFIX );
 	}
 
@@ -51,7 +51,7 @@ final class WPD_Secret {
 	 * @return string|false Plaintext, or false if it can't be decrypted (wrong
 	 *                      salts, tampered, unsupported).
 	 */
-	public static function decrypt( $blob ) {
+	public static function decrypt( $blob ): string|false {
 		$blob = (string) $blob;
 		if ( '' === $blob ) {
 			return false;
@@ -61,7 +61,7 @@ final class WPD_Secret {
 			: self::decrypt_legacy( $blob );
 	}
 
-	private static function decrypt_current( $encoded ) {
+	private static function decrypt_current( string $encoded ): string|false {
 		if ( ! function_exists( 'sodium_crypto_secretbox_open' ) ) {
 			return false;
 		}
@@ -78,7 +78,7 @@ final class WPD_Secret {
 	/**
 	 * Pre-0.16 format. Decrypt only — nothing writes it anymore.
 	 */
-	private static function decrypt_legacy( $blob ) {
+	private static function decrypt_legacy( string $blob ): string|false {
 		if ( ! function_exists( 'openssl_decrypt' ) ) {
 			return false;
 		}
