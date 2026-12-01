@@ -240,17 +240,8 @@ class WPD_Api_Client {
 				return $token;
 			}
 			$result = $this->do_request( $method, $path, $body, $query, $token, $extra_headers );
-			// If we still get a 401, mark the stored publisher API key dead so
-			// the admin reconnect notice surfaces immediately instead of
-			// continuing to retry silently.
 			if ( is_wp_error( $result ) && 'wpd_http_401' === $result->get_error_code() ) {
-				try {
-					if ( method_exists( $this->settings, 'mark_apikey_dead' ) ) {
-						$this->settings->mark_apikey_dead();
-					}
-				} catch ( Exception $e ) {
-					unset( $e ); // Non-fatal — fall through to return the error.
-				}
+				$this->mark_apikey_dead_if_unauthorized();
 			}
 		}
 
@@ -543,8 +534,28 @@ class WPD_Api_Client {
 			if ( is_wp_error( $response ) ) {
 				return $response;
 			}
+			// Still 401 after a fresh token: same handling as request() (#176).
+			if ( 401 === $response['status'] ) {
+				$this->mark_apikey_dead_if_unauthorized();
+			}
 		}
 		return $response;
+	}
+
+	/**
+	 * Called once a request has still been refused with 401 after the session
+	 * token was re-exchanged. The stored publisher API key is then treated as
+	 * dead, so the admin reconnect notice surfaces immediately instead of
+	 * every sync failing silently (#176).
+	 */
+	private function mark_apikey_dead_if_unauthorized() {
+		try {
+			if ( method_exists( $this->settings, 'mark_apikey_dead' ) ) {
+				$this->settings->mark_apikey_dead();
+			}
+		} catch ( Exception $e ) {
+			unset( $e ); // Non-fatal — the caller still returns the 401.
+		}
 	}
 
 	/**
