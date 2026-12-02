@@ -90,6 +90,9 @@ class WPD_CPT_Event {
 		// #159: filter the event list by location (building incl. its rooms).
 		add_action( 'restrict_manage_posts', array( $this, 'render_location_filter' ) );
 		add_action( 'pre_get_posts', array( $this, 'apply_location_filter' ) );
+		// Sortable Start and Location columns in the admin list.
+		add_filter( 'manage_edit-' . self::POST_TYPE . '_sortable_columns', array( $this, 'sortable_columns' ) );
+		add_action( 'pre_get_posts', array( $this, 'apply_column_sort' ) );
 		WPD_Admin_Action::register( 'wpd_clone_event', 'edit_posts', array( $this, 'handle_clone' ) );
 
 		add_action( 'admin_menu', array( $this, 'add_assign_series_page' ) );
@@ -272,6 +275,63 @@ class WPD_CPT_Event {
 			}
 		}
 		return $new;
+	}
+
+	/**
+	 * Makes the Start and Location columns sortable in the admin list.
+	 */
+	public function sortable_columns( $columns ) {
+		$columns['wpd_start']    = 'wpd_start';
+		$columns['wpd_location'] = 'wpd_location';
+		return $columns;
+	}
+
+	/**
+	 * Applies the sort requested by the Start or Location column on the admin
+	 * event list. Start is stored as a sortable Y-m-d\TH:i string. Location is
+	 * sorted by the text the column shows: the building title first, then the
+	 * room title for a room.
+	 */
+	public function apply_column_sort( $query ) {
+		if ( ! is_admin() || ! $query->is_main_query() || self::POST_TYPE !== $query->get( 'post_type' ) ) {
+			return;
+		}
+		global $pagenow;
+		if ( 'edit.php' !== $pagenow ) {
+			return;
+		}
+		$orderby = $query->get( 'orderby' );
+		if ( 'wpd_start' === $orderby ) {
+			$query->set( 'meta_key', '_wpd_start_time' ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+			$query->set( 'orderby', 'meta_value' );
+		} elseif ( 'wpd_location' === $orderby ) {
+			$query->set( 'orderby', 'none' );
+			add_filter( 'posts_clauses', array( $this, 'order_by_location' ), 10, 2 );
+		}
+	}
+
+	/**
+	 * Replaces the ORDER BY for the Location sort. The joins follow the
+	 * event's location, the location's parent (found through its dansal ID),
+	 * and the parent's title.
+	 */
+	public function order_by_location( $clauses, $query ) {
+		remove_filter( 'posts_clauses', array( $this, 'order_by_location' ), 10 );
+		global $wpdb;
+		$dir = 'DESC' === strtoupper( (string) $query->get( 'order' ) ) ? 'DESC' : 'ASC';
+
+		$clauses['join'] .= $wpdb->prepare(
+			" LEFT JOIN {$wpdb->postmeta} wpd_loc_meta ON wpd_loc_meta.post_id = {$wpdb->posts}.ID AND wpd_loc_meta.meta_key = %s"
+			. " LEFT JOIN {$wpdb->posts} wpd_loc ON wpd_loc.ID = wpd_loc_meta.meta_value"
+			. " LEFT JOIN {$wpdb->postmeta} wpd_loc_parent ON wpd_loc_parent.post_id = wpd_loc.ID AND wpd_loc_parent.meta_key = %s"
+			. " LEFT JOIN {$wpdb->postmeta} wpd_parent_dansal ON wpd_parent_dansal.meta_key = %s AND wpd_parent_dansal.meta_value = wpd_loc_parent.meta_value"
+			. " LEFT JOIN {$wpdb->posts} wpd_parent ON wpd_parent.ID = wpd_parent_dansal.post_id",
+			'_wpd_location_post_id',
+			WPD_CPT_Location::META_PARENT_DANSAL_ID,
+			WPD_CPT_Location::META_DANSAL_ID
+		);
+		$clauses['orderby'] = "COALESCE( wpd_parent.post_title, wpd_loc.post_title ) {$dir}, wpd_loc.post_title {$dir}";
+		return $clauses;
 	}
 
 	public function render_column( $column, $post_id ) {
