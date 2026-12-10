@@ -96,8 +96,7 @@ while ( have_posts() ) :
 		if ( ! $value ) {
 			return '';
 		}
-		$dt = date_create( $value );
-		return $dt ? date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $dt->getTimestamp() ) : $value;
+		return wpd_format_datetime( $value, get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) );
 	};
 	?>
 	<div id="primary" class="content-area">

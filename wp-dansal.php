@@ -40,6 +40,22 @@ function wpd_asset_ver( $rel ) {
 }
 
 /**
+ * Formats a stored or remote datetime for display in the site's timezone (#193).
+ * A value with an explicit offset (dansal's `+01:00` or `Z`) keeps it. A naive
+ * local value, such as `2026-09-06T15:00`, is read in the site timezone. The
+ * timestamp is then formatted with wp_date(), so the displayed wall-clock time
+ * matches the site. date_i18n() printed the UTC wall-clock time instead.
+ *
+ * @param string $value  ISO 8601 datetime.
+ * @param string $format date()-style format.
+ * @return string
+ */
+function wpd_format_datetime( $value, $format ) {
+	$dt = date_create( (string) $value, wp_timezone() );
+	return $dt ? wp_date( $format, $dt->getTimestamp() ) : (string) $value;
+}
+
+/**
  * Arguments for enqueuing a front-end script: in the footer and, on WordPress
  * 6.3+, deferred so it never blocks parsing. Older WordPress reads a truthy
  * array in this position as plain `$in_footer`, so it degrades to the previous
