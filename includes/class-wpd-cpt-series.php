@@ -134,8 +134,7 @@ class WPD_CPT_Series {
 			$start_iso = isset( $ev['start_time'] ) ? (string) $ev['start_time'] : '';
 			$start_str = '';
 			if ( $start_iso ) {
-				$dt        = date_create( $start_iso );
-				$start_str = $dt ? date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $dt->getTimestamp() ) : $start_iso;
+				$start_str = wpd_format_datetime( $start_iso, get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) );
 			}
 			$local_id = WPD_CPT_Event::find_post_id_by_dansal_id( $did );
 			$url      = $local_id ? get_edit_post_link( $local_id, '' ) : ( $web_base . '/events/' . $did );

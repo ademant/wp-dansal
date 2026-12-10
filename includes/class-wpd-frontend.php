@@ -1952,8 +1952,7 @@ class WPD_Frontend {
 		if ( null === $format ) {
 			$format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
 		}
-		$dt = date_create( $value );
-		return $dt ? date_i18n( $format, $dt->getTimestamp() ) : $value;
+		return wpd_format_datetime( $value, $format );
 	}
 
 	private function render_calendar( $atts ) {
